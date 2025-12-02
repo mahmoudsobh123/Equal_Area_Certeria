@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Equal Area Criterion Method</title>
+    
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <style>
+        /* تخصيص شريط التمرير */
+        body::-webkit-scrollbar {
+            width: 10px !important;
+        }
+
+        /* تغيير لون ومظهر المقبض (thumb) */
+        body::-webkit-scrollbar-thumb {
+            background-color: rgba(59, 59, 59, 0.58) !important;
+            border-radius: 50px !important;
+        }
+
+        /* تغيير لون المسار (track) */
+        body::-webkit-scrollbar-track {
+            background-color: rgb(209, 208, 208) !important;
+            border-radius: 50px !important;
+        }
+        body { background-color: #f4f6f9; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .card { border: none; box-shadow: 0 4px 6px rgba(0,0,0,0.1); border-radius: 10px; margin-bottom: 20px; }
+        .card-header { background-color: #fff; border-bottom: 1px solid #eee; font-weight: bold; color: #2c3e50; }
+        input[type=range] { width: 100%; cursor: pointer; }
+        .val-display { float: left; font-weight: bold; color: #0d6efd; }
+        .math-text { font-family: 'Courier New', Courier, monospace; font-size: 0.9rem; background: #f8f9fa; padding: 5px; border-radius: 5px; display: block; margin-top: 5px; direction: ltr; text-align: left; }
+        .status-box { padding: 15px; border-radius: 8px; text-align: center; font-weight: bold; margin-top: 10px; }
+        .status-stable { background-color: #d1e7dd; color: #0f5132; }
+        .status-unstable { background-color: #f8d7da; color: #842029; }
+        
+        /* Legend Colors */
+        .dot { height: 10px; width: 10px; border-radius: 50%; display: inline-block; margin-left: 5px; }
+        .bg-pre { background-color: #0d6efd; }
+        .bg-fault { background-color: #dc3545; }
+        .bg-post { background-color: #198754; }
+    </style>
+</head>
+<body>
+
+<div class="container-fluid p-4">
+    <h3 class="text-center mb-4">Equal Area Criterion Method</h3>
+    
+    <div class="row">
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-header"><i class="fas fa-sliders-h"></i> المعاملات</div>
+                <div class="card-body">
+                    <label>القدرة الميكانيكية (Pm)</label>
+                    <span class="val-display" id="val-pm">0.80</span>
+                    <input type="range" class="form-range" id="pm" min="0.1" max="1.5" step="0.05" value="0.80">
+                    <hr>
+                    
+                    <label><span class="dot bg-pre"></span>Pmax (Pre-Fault)</label>
+                    <span class="val-display" id="val-pmax1">1.50</span>
+                    <input type="range" class="form-range" id="pmax1" min="1.0" max="2.5" step="0.1" value="1.50">
+
+                    <label><span class="dot bg-fault"></span>Pmax (During Fault)</label>
+                    <span class="val-display" id="val-pmax2">0.40</span>
+                    <input type="range" class="form-range" id="pmax2" min="0.0" max="1.0" step="0.05" value="0.40">
+
+                    <label><span class="dot bg-post"></span>Pmax (Post-Fault)</label>
+                    <span class="val-display" id="val-pmax3">1.20</span>
+                    <input type="range" class="form-range" id="pmax3" min="0.5" max="2.0" step="0.1" value="1.20">
+                    <hr>
+                    
+                    <label style="color: #6f42c1;"><b>زاوية الفصل (Clearing Angle δc)</b></label>
+                    <span class="val-display" id="val-deltaC">60.0°</span>
+                    <input type="range" class="form-range" id="deltaC" min="0" max="150" step="1" value="60">
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">المحاكاة الرسومية</div>
+                <div class="card-body">
+                    <canvas id="powerChart" height="280"></canvas>
+                    
+                    <div class="row mt-3 text-center">
+                        <div class="col-6">
+                            <small>مساحة التباطؤ المتاحة (A2 Max)</small>
+                            <h4 id="area-a2" class="text-success">0.000</h4>
+                        </div>
+                        <div class="col-6 border-end">
+                            <small>مساحة التسارع (A1)</small>
+                            <h4 id="area-a1" class="text-danger">0.000</h4>
+                        </div>
+                    </div>
+
+                    <div id="status-display" class="status-box status-stable">
+                        جاري التحميل...
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-header">الحسابات</div>
+                <div class="card-body scrollable-y" style="max-height: 80vh; overflow-y: auto;">
+                    <div class="mb-3">
+                        <h6>1. Initial Angle (δ0)</h6>
+                        <div class="math-text" id="step1-calc">...</div>
+                    </div>
+                    <div class="mb-3">
+                        <h6>2. Max Swing Angle (δmax)(δ2)</h6>
+                        <div class="math-text" id="step2-calc">...</div>
+                    </div>
+                    <div class="mb-3">
+                        <h6>3. Critical Angle (δcr)</h6>
+                        <div class="math-text" id="step3-calc">...</div>
+                    </div>
+                    <div class="mb-3">
+                        <h6>4. Stability Verdict</h6>
+                        <div class="math-text" id="step4-calc">...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+    // متغيرات عامة لتخزين حالة المحاكاة ليتم استخدامها داخل الـ Plugin
+    const simState = {
+        Pm: 0,
+        Pmax2: 0, // Fault
+        Pmax3: 0, // Post
+        d0_deg: 0,
+        dc_deg: 0,
+        dmax_deg: 0,
+        isValid: true
+    };
+
+    // --- Chart.js Plugin للتظليل المخصص ---
+    const areaShadingPlugin = {
+        id: 'areaShading',
+        beforeDatasetsDraw(chart, args, options) {
+            const { ctx, chartArea: { top, bottom, left, right, width, height }, scales: { x, y } } = chart;
+            
+            if (!simState.isValid) return;
+
+            const toRad = d => d * Math.PI / 180;
+
+            // 1. تظليل مساحة التسارع A1 (أحمر)
+            // المنطقة: من d0 إلى dc. الحدود: Pm (أعلى) و منحنى العطل (أسفل)
+            ctx.save();
+            ctx.beginPath();
+            
+            // نبدأ من النقطة (d0, Pm)
+            let startPixelX = x.getPixelForValue(simState.d0_deg);
+            let startPixelY = y.getPixelForValue(simState.Pm);
+            ctx.moveTo(startPixelX, startPixelY);
+
+            // خط علوي أفقي حتى dc
+            let endPixelX = x.getPixelForValue(simState.dc_deg);
+            ctx.lineTo(endPixelX, startPixelY);
+
+            // ننزل للمنحنى ونعود للخلف
+            // نقوم بعمل Loop عكسي من dc إلى d0 لرسم منحنى الـ Sin
+            for (let d = simState.dc_deg; d >= simState.d0_deg; d -= 0.5) {
+                let px = x.getPixelForValue(d);
+                let p_val = simState.Pmax2 * Math.sin(toRad(d));
+                let py = y.getPixelForValue(p_val);
+                ctx.lineTo(px, py);
+            }
+            
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(220, 53, 69, 0.4)'; // أحمر شفاف
+            ctx.fill();
+            ctx.restore();
+
+
+            // 2. تظليل مساحة التباطؤ A2 (أخضر)
+            // المنطقة: من dc إلى dmax. الحدود: منحنى ما بعد العطل (أعلى) و Pm (أسفل)
+            
+            // نتأكد أن dc أقل من dmax عشان نرسم
+            if (simState.dc_deg < simState.dmax_deg) {
+                ctx.save();
+                ctx.beginPath();
+                
+                // نبدأ من (dc, Pm)
+                let startA2_X = x.getPixelForValue(simState.dc_deg);
+                let startA2_Y = y.getPixelForValue(simState.Pm);
+                ctx.moveTo(startA2_X, startA2_Y);
+
+                // نرسم المنحنى العلوي (Post Fault) من dc إلى dmax
+                for (let d = simState.dc_deg; d <= simState.dmax_deg; d += 0.5) {
+                    let px = x.getPixelForValue(d);
+                    let p_val = simState.Pmax3 * Math.sin(toRad(d));
+                    let py = y.getPixelForValue(p_val);
+                    ctx.lineTo(px, py);
+                }
+
+                // ننزل لخط Pm عند dmax
+                let endA2_X = x.getPixelForValue(simState.dmax_deg);
+                let endA2_Y = y.getPixelForValue(simState.Pm);
+                ctx.lineTo(endA2_X, endA2_Y);
+
+                // نغلق الشكل بخط مستقيم العودة لـ dc
+                ctx.closePath();
+                ctx.fillStyle = 'rgba(25, 135, 84, 0.4)'; // أخضر شفاف
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+    };
+
+    // إعداد الرسم البياني
+    const ctx = document.getElementById('powerChart').getContext('2d');
+    const powerChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: Array.from({length: 181}, (_, i) => i),
+            datasets: [
+                { label: 'Pre-Fault', borderColor: '#0d6efd', borderWidth: 2, pointRadius: 0, data: [] },
+                { label: 'Fault', borderColor: '#dc3545', borderWidth: 2, borderDash: [5,5], pointRadius: 0, data: [] },
+                { label: 'Post-Fault', borderColor: '#198754', borderWidth: 2, pointRadius: 0, data: [] },
+                { label: 'Mechanical Power (Pm)', borderColor: '#6c757d', borderWidth: 1, borderDash: [2,2], pointRadius: 0, data: [] }
+            ]
+        },
+        options: {
+            responsive: true,
+            interaction: { mode: 'index', intersect: false },
+            scales: {
+                x: { title: { display: true, text: 'Rotor Angle (δ)' }, ticks: { stepSize: 30 } },
+                y: { title: { display: true, text: 'Power (pu)' }, min: 0, max: 2.5 }
+            },
+            plugins: {
+                legend: { display: true },
+                tooltip: { enabled: true }
+            }
+        },
+        plugins: [areaShadingPlugin] // تفعيل الـ Plugin الخاص بنا
+    });
+
+    // دالة التحديث والحسابات
+    function updateSimulation() {
+        // جلب القيم
+        const Pm = parseFloat(document.getElementById('pm').value);
+        const Pmax1 = parseFloat(document.getElementById('pmax1').value);
+        const Pmax2 = parseFloat(document.getElementById('pmax2').value);
+        const Pmax3 = parseFloat(document.getElementById('pmax3').value);
+        const deltaC_deg = parseFloat(document.getElementById('deltaC').value);
+
+        // تحديث النصوص
+        document.getElementById('val-pm').innerText = Pm.toFixed(2);
+        document.getElementById('val-pmax1').innerText = Pmax1.toFixed(2);
+        document.getElementById('val-pmax2').innerText = Pmax2.toFixed(2);
+        document.getElementById('val-pmax3').innerText = Pmax3.toFixed(2);
+        document.getElementById('val-deltaC').innerText = deltaC_deg.toFixed(1) + "°";
+
+        // الحسابات
+        const toRad = (deg) => deg * (Math.PI / 180);
+        const toDeg = (rad) => rad * (180 / Math.PI);
+
+        // δ0 (Initial)
+        let delta0_rad = Math.asin(Math.min(Pm / Pmax1, 1));
+        let delta0_deg = toDeg(delta0_rad);
+
+        // δmax (Intersection of Pm and Post-Fault)
+        let deltaMax_rad = Math.PI - Math.asin(Math.min(Pm / Pmax3, 1));
+        let deltaMax_deg = toDeg(deltaMax_rad);
+
+        // δcr (Critical)
+        let num = Pm * (deltaMax_rad - delta0_rad) + Pmax3 * Math.cos(deltaMax_rad) - Pmax2 * Math.cos(delta0_rad);
+        let den = Pmax3 - Pmax2;
+        let deltaCr_rad = Math.acos(Math.min(Math.max(num / den, -1), 1));
+        let deltaCr_deg = toDeg(deltaCr_rad);
+
+        // المساحات
+        const deltaC_rad = toRad(deltaC_deg);
+        
+        // A1: Integral(Pm - Pmax2 sin d) from d0 to dc
+        let A1 = (Pm*(deltaC_rad - delta0_rad)) + Pmax2*(Math.cos(deltaC_rad) - Math.cos(delta0_rad));
+        if (deltaC_deg < delta0_deg) A1 = 0; // حماية منطقية
+
+        // A2 Available: Integral(Pmax3 sin d - Pm) from dc to dmax
+        let A2_avail = Pmax3*(Math.cos(deltaC_rad) - Math.cos(deltaMax_rad)) - Pm*(deltaMax_rad - deltaC_rad);
+        if (deltaC_deg > deltaMax_deg) A2_avail = 0;
+
+        // تحديث الحالة العامة (Global State) ليراها الـ Plugin
+        simState.Pm = Pm;
+        simState.Pmax2 = Pmax2;
+        simState.Pmax3 = Pmax3;
+        simState.d0_deg = delta0_deg;
+        simState.dc_deg = deltaC_deg;
+        simState.dmax_deg = deltaMax_deg;
+        simState.isValid = true;
+
+        // تحديث الواجهة النصية
+        document.getElementById('area-a1').innerText = Math.max(0, A1).toFixed(3);
+        document.getElementById('area-a2').innerText = Math.max(0, A2_avail).toFixed(3);
+
+        const statusBox = document.getElementById('status-display');
+        const isStable = (A1 < A2_avail);
+        if (isStable) {
+            statusBox.className = "status-box status-stable";
+            statusBox.innerHTML = `STABLE<br><small>A1 (${A1.toFixed(3)}) < A2 (${A2_avail.toFixed(3)})</small>`;
+        } else {
+            statusBox.className = "status-box status-unstable";
+            statusBox.innerHTML = `UNSTABLE<br><small>A1 (${A1.toFixed(3)}) > A2 (${A2_avail.toFixed(3)})</small>`;
+        }
+
+        document.getElementById('step1-calc').innerText = `δ0 = ${delta0_deg.toFixed(2)}°`;
+        document.getElementById('step2-calc').innerText = `δmax = ${deltaMax_deg.toFixed(2)}°`;
+        document.getElementById('step3-calc').innerText = `δcr = ${deltaCr_deg.toFixed(2)}°`;
+        document.getElementById('step4-calc').innerText = `Current δc = ${deltaC_deg.toFixed(1)}°`;
+
+        // تحديث بيانات المنحنيات
+        const d_pre = [], d_fault = [], d_post = [], d_pm = [];
+        for (let i = 0; i <= 180; i++) {
+            let r = toRad(i);
+            d_pre.push(Pmax1 * Math.sin(r));
+            d_fault.push(Pmax2 * Math.sin(r));
+            d_post.push(Pmax3 * Math.sin(r));
+            d_pm.push(Pm);
+        }
+        powerChart.data.datasets[0].data = d_pre;
+        powerChart.data.datasets[1].data = d_fault;
+        powerChart.data.datasets[2].data = d_post;
+        powerChart.data.datasets[3].data = d_pm;
+        
+        powerChart.update();
+    }
+
+    // ربط الأحداث
+    ['pm', 'pmax1', 'pmax2', 'pmax3', 'deltaC'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateSimulation);
+    });
+
+    updateSimulation();
+</script>
+
+</body>
+</html>
